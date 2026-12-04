@@ -7,3 +7,4 @@ Thumbs.db
 passwords.json
 passwords.db
 .playwright-mcp/
+/.netlify-local/

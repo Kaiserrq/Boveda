@@ -3,7 +3,7 @@
 (function () {
   var KEY = 'boveda.theme';
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
-  var COLORS = { dark: '#141A24', light: '#F3EFE6' };
+  var COLORS = { dark: '#15111E', light: '#F5F5F8' };
   function pref() { try { var v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : 'system'; } catch (e) { return 'system'; } }
   function resolved() { var p = pref(); return p === 'system' ? (mq && mq.matches ? 'light' : 'dark') : p; }
   function apply() {

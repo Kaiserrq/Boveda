@@ -90,8 +90,9 @@ function lockNow(reason) {
   state.revealed.clear(); state.q = ''; state.cat = 'all'; state.view = 'list'; state.editing = null; state.sel = null; state.confirmDel = false;
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   closeSheet();
-  for (const id of ['list', 'cat-nav', 'cat-chips', 'detail-body', 'cat-list', 'e-cat-chips', 'empty']) $(id).replaceChildren();
+  for (const id of ['list', 'cat-nav', 'cat-chips', 'detail-body', 'cat-list', 'e-cat-chips', 'empty', 'vault-summary']) $(id).replaceChildren();
   $('empty').hidden = true;
+  $('vault-summary').hidden = true;
   for (const id of ['e-pw', 'e-user', 'e-notes', 'e-site', 'e-url', 'm-old', 'm-new', 'm-new2', 'acc-pw', 'ask-pw']) $(id).value = '';
   for (const id of ['g-out', 's-out']) { $(id).textContent = ''; delete $(id).dataset.v; }
   $('e-pw').type = 'password';
@@ -147,17 +148,20 @@ async function enterApp() {
 }
 
 // ---------- análisis "Revisar" (solo en memoria, nunca se guarda) ----------
-function analyze() {
-  const weak = new Set(), groups = new Map();
-  for (const e of vault.liveEntries()) {
+function analyze(entries) {
+  const weak = new Set(), groups = new Map(), categoryCounts = new Map();
+  let passwordCount = 0;
+  for (const e of entries) {
+    categoryCounts.set(e.category, (categoryCounts.get(e.category) || 0) + 1);
     if (!e.password) continue;
+    passwordCount++;
     if (strength(e.password).score <= 1) weak.add(e.id);
     if (!groups.has(e.password)) groups.set(e.password, []);
     groups.get(e.password).push(e);
   }
   const rep = [...groups.values()].filter((g) => g.length > 1);
   const repIds = new Set(rep.flat().map((e) => e.id));
-  return { weak, rep, repIds, count: new Set([...weak, ...repIds]).size };
+  return { weak, rep, repIds, count: new Set([...weak, ...repIds]).size, categoryCounts, passwordCount };
 }
 
 // ---------- render ----------
@@ -172,12 +176,10 @@ function filtered() {
     .sort(byName);
 }
 
-function navHTML(a) {
-  const entries = vault.liveEntries();
-  const count = (id) => entries.filter((e) => e.category === id).length;
+function navHTML(a, total) {
   const rev = state.view === 'review';
   const btn = (cat, ic, name, n) => `<button class="nav-btn ${!rev && state.cat === cat ? 'active' : ''}" type="button" data-cat="${esc(cat)}">${icon(ic)}<span>${esc(name)}</span><span class="n">${n}</span></button>`;
-  return btn('all', 'grid', 'Todas', entries.length) + cats().map((c) => btn(c.id, catIco(c.id), c.name, count(c.id))).join('') +
+  return btn('all', 'grid', 'Todas', total) + cats().map((c) => btn(c.id, catIco(c.id), c.name, a.categoryCounts.get(c.id) || 0)).join('') +
     '<div class="nav-sep"></div>' +
     `<button class="nav-btn review ${rev ? 'active' : ''}" type="button" data-view="review">${icon('shield')}<span>Revisar</span><span class="n">${a.count || ''}</span></button>`;
 }
@@ -220,15 +222,67 @@ function emptyHTML(kind) {
   return `<div class="empty-ico">${icon('search')}</div><h2>Sin resultados</h2><p>No encontramos cuentas con ese filtro. Prueba con otro nombre o quita la búsqueda.</p><button class="btn btn-ghost" type="button" data-empty="clear">Quitar filtros</button>`;
 }
 
+function summaryHTML(a, total, categories) {
+  if (!total) return `<article class="summary-card summary-empty">
+    <h2 class="summary-title">${icon('grid')}Resumen de la bóveda</h2>
+    <p>Cuando guardes cuentas, aquí verás cómo se distribuyen por categoría y si hay contraseñas que conviene revisar.</p>
+  </article>`;
+
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  const counts = new Map();
+  for (const [id, count] of a.categoryCounts) {
+    const category = names.has(id) ? id : 'general';
+    counts.set(category, (counts.get(category) || 0) + count);
+  }
+  const rows = [...counts].map(([id, count]) => ({ name: String(names.get(id) || 'General'), count }));
+  rows.sort((x, y) => y.count - x.count || x.name.localeCompare(y.name, 'es'));
+  if (rows.length > 4) {
+    const others = rows.splice(3);
+    rows.push({ name: 'Otras categorías', count: others.reduce((sum, row) => sum + row.count, 0) });
+  }
+  const categoryRows = rows.map(({ name, count }) => `<li class="summary-category">
+    <span class="summary-category-name">${esc(name)}</span><b class="summary-category-count">${count}</b>
+    <meter class="summary-meter" min="0" max="${total}" value="${count}" aria-label="${esc(name)}"></meter>
+  </li>`).join('');
+
+  const alertShare = a.passwordCount ? 100 * a.count / a.passwordCount : 0;
+  return `<article class="summary-card">
+    <h2 class="summary-title">${icon('grid')}Cuentas por categoría</h2>
+    <ul class="summary-categories">${categoryRows}</ul>
+  </article>
+  <article class="summary-card">
+    <h2 class="summary-title">${icon('shield')}Revisión de contraseñas</h2>
+    <div class="summary-review">
+      <div class="summary-ring" aria-hidden="true">
+        <svg class="summary-ring-chart" viewBox="0 0 80 80">
+          <circle class="summary-ring-track" cx="40" cy="40" r="34"/>
+          ${alertShare ? `<circle class="summary-ring-fill" cx="40" cy="40" r="34" pathLength="100" stroke-dasharray="${alertShare} 100"/>` : ''}
+        </svg>
+        <b class="summary-ring-count">${a.count}</b><span class="summary-ring-label">con alertas</span>
+      </div>
+      <dl class="summary-legend">
+        <div class="summary-legend-row summary-legend-alert"><dt>Con alertas</dt><dd>${a.count}</dd></div>
+        <div class="summary-legend-row"><dt>Sin alertas</dt><dd>${a.passwordCount - a.count}</dd></div>
+        <div class="summary-legend-row"><dt>Sin contraseña</dt><dd>${total - a.passwordCount}</dd></div>
+      </dl>
+    </div>
+  </article>`;
+}
+
 function render() {
   if (!vault.isUnlocked()) return;
   const cs = cats();
   if (state.cat !== 'all' && !cs.some((c) => c.id === state.cat)) state.cat = 'all';
   const focusId = document.activeElement?.closest?.('.item')?.dataset.id;
-  const a = analyze();
-  const total = vault.liveEntries().length;
-  $('cat-nav').innerHTML = navHTML(a);
+  const entries = vault.liveEntries();
+  const a = analyze(entries);
+  const total = entries.length;
+  $('cat-nav').innerHTML = navHTML(a, total);
   $('cat-chips').innerHTML = chipsHTML(a);
+  const summary = $('vault-summary');
+  summary.hidden = state.view !== 'list' || state.cat !== 'all' || !!state.q.trim();
+  if (summary.hidden) summary.replaceChildren();
+  else summary.innerHTML = summaryHTML(a, total, cs);
 
   let html, any;
   if (state.view === 'review') { html = reviewHTML(a); any = !!html; }

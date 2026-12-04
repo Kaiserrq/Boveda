@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <title>Bóveda</title>
   <meta name="description" content="Gestor de contraseñas personal con cifrado de extremo a extremo.">
-  <meta name="theme-color" content="#141A24">
+  <meta name="theme-color" content="#15111E">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -114,6 +114,7 @@
         <button class="btn btn-primary btn-new" id="btn-add" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Nueva</span></button>
       </header>
       <div id="cat-chips" class="chips" aria-label="Categorías"></div>
+      <section id="vault-summary" class="vault-summary" aria-label="Resumen de la bóveda" hidden></section>
       <div id="list" class="list" role="listbox" aria-label="Cuentas"></div>
       <div id="empty" class="empty" hidden></div>
     </section>
@@ -168,7 +169,7 @@
           <div class="row gen-foot">
             <div class="meter" id="g-meter" data-s="0" hidden><i></i><i></i><i></i><i></i></div><small id="g-meter-label" class="hint grow" hidden></small><span class="grow"></span>
             <button class="btn btn-ghost" type="button" id="g-regen"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>Regenerar</span></button>
-            <button class="btn btn-brass-o" type="button" id="g-use">Usar esta</button>
+            <button class="btn btn-outline" type="button" id="g-use">Usar esta</button>
           </div>
         </div>
         <div class="field"><label for="e-notes">Notas</label><textarea class="input" id="e-notes" maxlength="2000" rows="3"></textarea></div>
@@ -226,7 +227,7 @@
           <p class="muted">Usa la misma cuenta en el celular y en el PC. Solo se sube la bóveda ya cifrada.</p>
           <form id="form-account" class="stack" autocomplete="on">
             <input class="input" id="acc-email" type="email" placeholder="Correo" aria-label="Correo" autocomplete="username" required>
-            <input class="input" id="acc-pw" type="password" placeholder="Contraseña de la cuenta (no es la maestra)" aria-label="Contraseña de la cuenta" autocomplete="current-password" required minlength="6">
+            <input class="input" id="acc-pw" type="password" placeholder="Contraseña de la cuenta" aria-label="Contraseña de la cuenta" autocomplete="current-password" required minlength="6">
             <div class="row"><button class="btn btn-primary grow" type="submit" data-act="in">Iniciar sesión</button><button class="btn btn-ghost grow" type="button" id="acc-signup">Crear cuenta</button></div>
           </form>
         </div>
